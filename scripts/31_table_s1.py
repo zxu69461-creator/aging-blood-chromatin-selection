@@ -1,0 +1,57 @@
+"""Table S1 of the manuscript (Excel, one sheet per question), read from the project database.
+
+Sheets: (1) calibrated exome test for every gene with >= 5 truncating singletons; (2) the 45 genes at q < 0.05 with the per-gene
+depth control, support outside allele balance and whether the gene is shown in the figures; (3) clonal share of the 28 genes;
+(4) the 28 genes in carriers outside and inside UK Biobank.
+"""
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'manuscript' / 'supplement' / 'Table_S1.xlsx'
+OUT.parent.mkdir(parents=True, exist_ok=True)
+con = duckdb.connect(str(ROOT / 'db' / 'tether.duckdb'), read_only=True)
+q = lambda s: con.execute(s).df()
+
+A = q("""select gene, loeuf_decile + 1 as loeuf_decile, n_plof, k_plof, n_syn, k_syn, p0, selection_or, p_sel, q_sel, classical_ch
+         from exomes_calibrated_gene_tests where n_plof >= 5 order by p_sel""")
+A.columns = ['Gene', 'gnomAD LOEUF decile (1 = most constrained)', 'Truncating singletons', 'Truncating singletons below 0.35',
+             'Synonymous singletons', 'Synonymous singletons below 0.35', 'Expected share below 0.35 (calibrated)',
+             'Selection odds ratio', 'P (one-sided binomial)', 'q (Benjamini–Hochberg)', 'Established clonal hematopoiesis gene']
+
+D = q("""select gene, n_plof, k_plof, selection_or, q_sel, classical_ch, n_plof_dp30, k_plof_dp30, n_syn_dp30, k_syn_dp30,
+                selection_or_dp30, p_sel_dp30, depth_robust, genome_support, msk_support, main_figure
+         from exomes_depth_robust order by main_figure desc, q_sel""")
+D.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Selection odds ratio', 'q', 'Established clonal hematopoiesis gene',
+             'Truncating singletons, depth >= 30', 'Below 0.35, depth >= 30', 'Synonymous singletons, depth >= 30',
+             'Synonymous below 0.35, depth >= 30', 'Selection odds ratio, depth >= 30', 'P, depth >= 30', 'Depth-robust',
+             'Genome support (P < 0.05)', 'Paired blood–tumor support (q < 0.05)', 'Shown in the figures']
+
+C = q("""select gene, n_plof, k_plof, p0, clonal_share, clonal_lo, clonal_hi from exomes_clonal_share order by clonal_share desc""")
+C.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Expected share below 0.35 (calibrated)', 'Clonal share',
+             'Clonal share, lower 95%', 'Clonal share, upper 95%']
+
+U = q("""select gene, subset, n_plof, k_plof, selection_or, p_sel from exomes_nonukb_genes
+         where gene in (select gene from exomes_depth_robust where main_figure) order by gene, subset""")
+U['subset'] = U.subset.map({'non_ukb': 'outside UK Biobank', 'ukb': 'inside UK Biobank'}).fillna(U.subset)
+U.columns = ['Gene', 'Carriers', 'Truncating singletons', 'Below 0.35', 'Selection odds ratio', 'P']
+
+K = q("select class_def, outcome, class_genes, selected_in_class, null_median, null_q95, p_empirical, logit_or, logit_lo, logit_hi, logit_p, selected_genes from class_enrichment_matched")
+K['outcome'] = K.outcome.map({'sel_main': 'in the 28 genes', 'sel_q': 'q < 0.05 at all depths'})
+K['class_def'] = K.class_def.map({'A or B': 'dominant-disorder or chromatin-complex', 'A': 'dominant-disorder (ClinGen)', 'B': 'chromatin-complex subunit', 'A and B': 'both'})
+K.columns = ['Class', 'Outcome', 'Class genes tested', 'Selected in class', 'Matched sets, median', 'Matched sets, 95th percentile',
+             'Empirical P', 'Logistic odds ratio', 'Lower 95%', 'Upper 95%', 'Logistic P', 'Selected genes']
+
+with pd.ExcelWriter(OUT) as w:
+    pd.DataFrame({'Table S1': [
+        'Sheet 1: calibrated exome test (gnomAD v4.1, autosomal singletons outside segmental duplications) for every gene with at least five truncating singletons.',
+        'Sheet 2: the 45 genes at q < 0.05, with the per-gene depth control (carriers with at least 30 reads) and support outside allele balance; genes shown in the figures are depth-robust or supported.',
+        'Sheet 3: share of truncating carriers that are clones, (p - p0)/(1 - p0), with the Wilson 95% interval of p, for the 28 genes.',
+        'Sheet 4: the 28 genes in carriers outside and inside UK Biobank, each subset calibrated separately.',
+        'Sheet 5: developmental-disorder and chromatin-complex genes among the selected genes, against 2,000 gene sets matched for LOEUF decile and number of truncating singletons (established clonal hematopoiesis genes excluded).']}).to_excel(w, sheet_name='About', index=False)
+    A.to_excel(w, sheet_name='All genes', index=False); D.to_excel(w, sheet_name='45 genes', index=False)
+    C.to_excel(w, sheet_name='Clonal share', index=False); U.to_excel(w, sheet_name='UK Biobank split', index=False)
+    K.to_excel(w, sheet_name='Class enrichment', index=False)
+print(OUT, len(A), len(D), len(C), len(U))

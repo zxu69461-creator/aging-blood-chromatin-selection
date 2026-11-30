@@ -1,0 +1,13 @@
+gene	clinvar_class	alleles	carriers	low	bal	alleles_all_low
+ARID1A	P/LP	1	1	1	0	1
+ARID1A	not in ClinVar	14	33	15	18	11
+ARID1A	other	3	3	3	0	3
+ARID2	P/LP	3	3	2	1	2
+ARID2	not in ClinVar	29	35	25	9	19
+KMT2C	P/LP	11	15	9	6	5
+KMT2C	VUS	2	75	4	65	0
+KMT2C	conflicting	1	2	1	1	0
+KMT2C	not in ClinVar	68	90	46	42	32
+KMT2C	other	4	36	26	10	2
+NIPBL	P/LP	1	1	1	0	1
+NIPBL	not in ClinVar	18	22	22	0	18
