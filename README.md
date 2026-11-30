@@ -2,7 +2,7 @@
 
 Analysis code and per-gene results for the manuscript of the same title (Xu, Cheng, Chen, Luo, Guo, and Zhu; submitted to *The American Journal of Human Genetics*).
 
-The study tests every gene for positive selection of truncating variants in blood. In gnomAD v4.1 exomes it compares each gene's low-allele-balance truncating singletons (a signature of somatic mosaicism) with the gene's own synonymous singletons and with genes of the same germline constraint, then checks the selected genes in gnomAD genomes, in carriers outside UK Biobank, and in patients with paired blood–tumor sequencing (MSK-CH, dN/dS).
+The study tests every gene for positive selection of truncating variants in blood. In gnomAD v4.1 exomes it compares each gene's low-allele-balance truncating singletons (a signature of somatic mosaicism) with the gene's own synonymous singletons and with genes of the same germline constraint, then checks the selected genes in gnomAD genomes and in patients with paired blood–tumor sequencing (MSK-CH, dN/dS), and splits the discovery exomes by UK Biobank membership.
 
 ## Contents
 

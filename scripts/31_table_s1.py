@@ -2,7 +2,8 @@
 
 Sheets: (1) calibrated exome test for every gene with >= 5 truncating singletons; (2) the 45 genes at q < 0.05 with the per-gene
 depth control, support outside allele balance and whether the gene is shown in the figures; (3) clonal share of the 28 genes;
-(4) the 28 genes in carriers outside and inside UK Biobank.
+(4) the 45 genes in carriers outside and inside UK Biobank; (5) class enrichment; (6) genome counts for the
+nonestablished genes with genome truncating singletons.
 """
 from pathlib import Path
 
@@ -33,10 +34,15 @@ C = q("""select gene, n_plof, k_plof, p0, clonal_share, clonal_lo, clonal_hi fro
 C.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Expected proportion below 0.35 (calibrated, p0)', 'Somatic fraction (lower bound)',
              'Somatic fraction, lower 95%', 'Somatic fraction, upper 95%']
 
-U = q("""select gene, subset, n_plof, k_plof, selection_or, p_sel from exomes_nonukb_genes
-         where gene in (select gene from exomes_depth_robust where main_figure) order by gene, subset""")
+U = q("""select u.gene, u.subset, u.n_plof, u.k_plof, u.selection_or, u.p_sel, d.main_figure from exomes_nonukb_genes u
+         join exomes_depth_robust d using (gene) order by d.main_figure desc, u.gene, u.subset""")
 U['subset'] = U.subset.map({'non_ukb': 'outside UK Biobank', 'ukb': 'inside UK Biobank'}).fillna(U.subset)
-U.columns = ['Gene', 'Carriers', 'Truncating singletons', 'Below 0.35', 'Selection odds ratio', 'P']
+U.columns = ['Gene', 'Carriers', 'Truncating singletons', 'Below 0.35', 'Selection odds ratio', 'P', 'Shown in the figures']
+
+G = q("""select gene, size_plof, sum_plof, size_syn, sum_syn, syn_share_shrunk from genomes_replication_per_gene
+         order by sum_plof desc, gene""")
+G.columns = ['Gene', 'Truncating singletons', 'Truncating singletons below 0.35', 'Synonymous singletons',
+             'Synonymous singletons below 0.35', 'Expected proportion below 0.35 (calibrated, p0)']
 
 K = q("select class_def, outcome, class_genes, selected_in_class, null_median, null_q95, p_empirical, logit_or, logit_lo, logit_hi, logit_p, selected_genes from class_enrichment_matched")
 K['outcome'] = K.outcome.map({'sel_main': 'in the 28 genes', 'sel_q': 'q < 0.05 at all depths'})
@@ -49,9 +55,10 @@ with pd.ExcelWriter(OUT) as w:
         'Sheet 1: calibrated exome test (gnomAD v4.1, autosomal singletons outside segmental duplications) for every gene with at least five truncating singletons.',
         'Sheet 2: the 45 genes at q < 0.05, with the per-gene depth control (carriers with at least 30 reads) and support outside allele balance; genes shown in the figures are depth-robust or supported.',
         'Sheet 3: somatic fraction of truncating singletons, (p - p0)/(1 - p0), with the Wilson 95% interval of p (p0 treated as fixed), for the 28 selected genes; a lower bound, because gnomAD omits heterozygous genotypes below allele balance 0.2.',
-        'Sheet 4: the 28 genes in carriers outside and inside UK Biobank, each subset calibrated separately.',
-        'Sheet 5: developmental-disorder and chromatin-complex genes among the selected genes, against 2,000 gene sets matched for LOEUF decile and number of truncating singletons (established clonal hematopoiesis genes excluded).']}).to_excel(w, sheet_name='About', index=False)
+        'Sheet 4: the 45 genes in carriers outside and inside UK Biobank, each subset calibrated separately.',
+        'Sheet 5: developmental-disorder and chromatin-complex genes among the selected genes, against 2,000 gene sets matched for LOEUF decile and number of truncating singletons (established clonal hematopoiesis genes excluded).',
+        'Sheet 6: gnomAD v4.1 genomes, singleton counts for the 32 of the 38 nonestablished exome genes that carry at least one truncating singleton in genomes.']}).to_excel(w, sheet_name='About', index=False)
     A.to_excel(w, sheet_name='All genes', index=False); D.to_excel(w, sheet_name='45 genes', index=False)
     C.to_excel(w, sheet_name='Somatic fraction', index=False); U.to_excel(w, sheet_name='UK Biobank split', index=False)
-    K.to_excel(w, sheet_name='Class enrichment', index=False)
-print(OUT, len(A), len(D), len(C), len(U))
+    K.to_excel(w, sheet_name='Class enrichment', index=False); G.to_excel(w, sheet_name='Genomes', index=False)
+print(OUT, len(A), len(D), len(C), len(U), len(G))
