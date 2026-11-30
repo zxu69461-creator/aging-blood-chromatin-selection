@@ -18,7 +18,7 @@ q = lambda s: con.execute(s).df()
 A = q("""select gene, loeuf_decile + 1 as loeuf_decile, n_plof, k_plof, n_syn, k_syn, p0, selection_or, p_sel, q_sel, classical_ch
          from exomes_calibrated_gene_tests where n_plof >= 5 order by p_sel""")
 A.columns = ['Gene', 'gnomAD LOEUF decile (1 = most constrained)', 'Truncating singletons', 'Truncating singletons below 0.35',
-             'Synonymous singletons', 'Synonymous singletons below 0.35', 'Expected share below 0.35 (calibrated)',
+             'Synonymous singletons', 'Synonymous singletons below 0.35', 'Expected proportion below 0.35 (calibrated, p0)',
              'Selection odds ratio', 'P (one-sided binomial)', 'q (Benjamini–Hochberg)', 'Established clonal hematopoiesis gene']
 
 D = q("""select gene, n_plof, k_plof, selection_or, q_sel, classical_ch, n_plof_dp30, k_plof_dp30, n_syn_dp30, k_syn_dp30,
@@ -30,8 +30,8 @@ D.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Selection odds rati
              'Genome support (P < 0.05)', 'Paired blood–tumor support (q < 0.05)', 'Shown in the figures']
 
 C = q("""select gene, n_plof, k_plof, p0, clonal_share, clonal_lo, clonal_hi from exomes_clonal_share order by clonal_share desc""")
-C.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Expected share below 0.35 (calibrated)', 'Clonal share',
-             'Clonal share, lower 95%', 'Clonal share, upper 95%']
+C.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Expected proportion below 0.35 (calibrated, p0)', 'Somatic fraction (lower bound)',
+             'Somatic fraction, lower 95%', 'Somatic fraction, upper 95%']
 
 U = q("""select gene, subset, n_plof, k_plof, selection_or, p_sel from exomes_nonukb_genes
          where gene in (select gene from exomes_depth_robust where main_figure) order by gene, subset""")
@@ -48,10 +48,10 @@ with pd.ExcelWriter(OUT) as w:
     pd.DataFrame({'Table S1': [
         'Sheet 1: calibrated exome test (gnomAD v4.1, autosomal singletons outside segmental duplications) for every gene with at least five truncating singletons.',
         'Sheet 2: the 45 genes at q < 0.05, with the per-gene depth control (carriers with at least 30 reads) and support outside allele balance; genes shown in the figures are depth-robust or supported.',
-        'Sheet 3: share of truncating carriers that are clones, (p - p0)/(1 - p0), with the Wilson 95% interval of p, for the 28 genes.',
+        'Sheet 3: somatic fraction of truncating singletons, (p - p0)/(1 - p0), with the Wilson 95% interval of p (p0 treated as fixed), for the 28 selected genes; a lower bound, because gnomAD omits heterozygous genotypes below allele balance 0.2.',
         'Sheet 4: the 28 genes in carriers outside and inside UK Biobank, each subset calibrated separately.',
         'Sheet 5: developmental-disorder and chromatin-complex genes among the selected genes, against 2,000 gene sets matched for LOEUF decile and number of truncating singletons (established clonal hematopoiesis genes excluded).']}).to_excel(w, sheet_name='About', index=False)
     A.to_excel(w, sheet_name='All genes', index=False); D.to_excel(w, sheet_name='45 genes', index=False)
-    C.to_excel(w, sheet_name='Clonal share', index=False); U.to_excel(w, sheet_name='UK Biobank split', index=False)
+    C.to_excel(w, sheet_name='Somatic fraction', index=False); U.to_excel(w, sheet_name='UK Biobank split', index=False)
     K.to_excel(w, sheet_name='Class enrichment', index=False)
 print(OUT, len(A), len(D), len(C), len(U))
