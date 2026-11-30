@@ -20,15 +20,15 @@ A = q("""select gene, loeuf_decile + 1 as loeuf_decile, n_plof, k_plof, n_syn, k
          from exomes_calibrated_gene_tests where n_plof >= 5 order by p_sel""")
 A.columns = ['Gene', 'gnomAD LOEUF decile (1 = most constrained)', 'Truncating singletons', 'Truncating singletons below 0.35',
              'Synonymous singletons', 'Synonymous singletons below 0.35', 'Expected proportion below 0.35 (calibrated, p0)',
-             'Selection odds ratio', 'P (one-sided binomial)', 'q (Benjamini–Hochberg)', 'Established clonal hematopoiesis gene']
+             'Selection odds ratio', 'p (one-sided binomial)', 'q (Benjamini–Hochberg)', 'Established clonal hematopoiesis gene']
 
 D = q("""select gene, n_plof, k_plof, selection_or, q_sel, classical_ch, n_plof_dp30, k_plof_dp30, n_syn_dp30, k_syn_dp30,
                 selection_or_dp30, p_sel_dp30, depth_robust, genome_support, msk_support, main_figure
          from exomes_depth_robust order by main_figure desc, q_sel""")
 D.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Selection odds ratio', 'q', 'Established clonal hematopoiesis gene',
-             'Truncating singletons, depth >= 30', 'Below 0.35, depth >= 30', 'Synonymous singletons, depth >= 30',
-             'Synonymous below 0.35, depth >= 30', 'Selection odds ratio, depth >= 30', 'P, depth >= 30', 'Depth-robust',
-             'Genome support (P < 0.05)', 'Paired blood–tumor support (q < 0.05)', 'Shown in the figures']
+             'Truncating singletons, depth ≥ 30', 'Below 0.35, depth ≥ 30', 'Synonymous singletons, depth ≥ 30',
+             'Synonymous below 0.35, depth ≥ 30', 'Selection odds ratio, depth ≥ 30', 'p, depth ≥ 30', 'Depth-robust',
+             'Genome support (p < 0.05)', 'Paired blood–tumor support (q < 0.05)', 'Shown in the figures']
 
 C = q("""select gene, n_plof, k_plof, p0, clonal_share, clonal_lo, clonal_hi from exomes_clonal_share order by clonal_share desc""")
 C.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Expected proportion below 0.35 (calibrated, p0)', 'Somatic fraction (lower bound)',
@@ -37,7 +37,7 @@ C.columns = ['Gene', 'Truncating singletons', 'Below 0.35', 'Expected proportion
 U = q("""select u.gene, u.subset, u.n_plof, u.k_plof, u.selection_or, u.p_sel, d.main_figure from exomes_nonukb_genes u
          join exomes_depth_robust d using (gene) order by d.main_figure desc, u.gene, u.subset""")
 U['subset'] = U.subset.map({'non_ukb': 'outside UK Biobank', 'ukb': 'inside UK Biobank'}).fillna(U.subset)
-U.columns = ['Gene', 'Carriers', 'Truncating singletons', 'Below 0.35', 'Selection odds ratio', 'P', 'Shown in the figures']
+U.columns = ['Gene', 'Carriers', 'Truncating singletons', 'Below 0.35', 'Selection odds ratio', 'p', 'Shown in the figures']
 
 G = q("""select gene, size_plof, sum_plof, size_syn, sum_syn, syn_share_shrunk from genomes_replication_per_gene
          order by sum_plof desc, gene""")
@@ -48,7 +48,7 @@ K = q("select class_def, outcome, class_genes, selected_in_class, null_median, n
 K['outcome'] = K.outcome.map({'sel_main': 'in the 28 genes', 'sel_q': 'q < 0.05 at all depths'})
 K['class_def'] = K.class_def.map({'A or B': 'dominant-disorder or chromatin-complex', 'A': 'dominant-disorder (ClinGen)', 'B': 'chromatin-complex subunit', 'A and B': 'both'})
 K.columns = ['Class', 'Outcome', 'Class genes tested', 'Selected in class', 'Matched sets, median', 'Matched sets, 95th percentile',
-             'Empirical P', 'Logistic odds ratio', 'Lower 95%', 'Upper 95%', 'Logistic P', 'Selected genes']
+             'Empirical p', 'Logistic odds ratio', 'Lower 95%', 'Upper 95%', 'Logistic p', 'Selected genes']
 
 with pd.ExcelWriter(OUT) as w:
     pd.DataFrame({'Table S1': [
