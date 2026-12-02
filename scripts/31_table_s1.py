@@ -50,6 +50,12 @@ K['class_def'] = K.class_def.map({'A or B': 'dominant-disorder or chromatin-comp
 K.columns = ['Class', 'Outcome', 'Class genes tested', 'Selected in class', 'Matched sets, median', 'Matched sets, 95th percentile',
              'Empirical p', 'Logistic odds ratio', 'Lower 95%', 'Upper 95%', 'Logistic p', 'Selected genes']
 
+H = q("select gene_name, set, n_syn, n_mis, n_non, n_spl, obs_t, exp_t, wnon_cv, ptrunc_cv, q_new21 from colony_pergene_truncating")
+H.columns = ['Gene', 'Set', 'Synonymous', 'Missense', 'Nonsense', 'Essential splice', 'Truncating observed', 'Truncating expected (neutral)',
+             'Truncating dN/dS', 'p (one-sided)', 'q (over the 21 new genes)']
+HS = q("select set, genes, obs_truncating, exp_truncating, obs_exp, p_poisson, null_median, p_emp from colony_geneset_truncating")
+HS.columns = ['Gene set', 'Genes', 'Truncating observed', 'Truncating expected', 'Observed/expected', 'Poisson p', 'Matched sets, median', 'Empirical p']
+
 with pd.ExcelWriter(OUT) as w:
     pd.DataFrame({'Table S1': [
         'Sheet 1: calibrated exome test (gnomAD v4.1, autosomal singletons outside segmental duplications) for every gene with at least five truncating singletons.',
@@ -57,8 +63,10 @@ with pd.ExcelWriter(OUT) as w:
         'Sheet 3: somatic fraction of truncating singletons, (p - p0)/(1 - p0), with the Wilson 95% interval of p (p0 treated as fixed), for the 28 selected genes; a lower bound, because gnomAD omits heterozygous genotypes below allele balance 0.2.',
         'Sheet 4: the 45 genes in carriers outside and inside UK Biobank, each subset calibrated separately.',
         'Sheet 5: developmental-disorder and chromatin-complex genes among the selected genes, against 2,000 gene sets matched for LOEUF decile and number of truncating singletons (established clonal hematopoiesis genes excluded).',
-        'Sheet 6: gnomAD v4.1 genomes, singleton counts for the 32 of the 38 nonestablished exome genes that carry at least one truncating singleton in genomes.']}).to_excel(w, sheet_name='About', index=False)
+        'Sheet 6: gnomAD v4.1 genomes, singleton counts for the 32 of the 38 nonestablished exome genes that carry at least one truncating singleton in genomes.',
+        'Sheet 7: truncating substitutions in genomes of single-HSC-derived colonies (Mitchell et al. 2022; dNdScv reanalysis of the published coding mutations): gene sets against 10,000 random sets matched for expected count (top), and the 28 retained genes (below).']}).to_excel(w, sheet_name='About', index=False)
     A.to_excel(w, sheet_name='All genes', index=False); D.to_excel(w, sheet_name='45 genes', index=False)
     C.to_excel(w, sheet_name='Somatic fraction', index=False); U.to_excel(w, sheet_name='UK Biobank split', index=False)
     K.to_excel(w, sheet_name='Class enrichment', index=False); G.to_excel(w, sheet_name='Genomes', index=False)
+    HS.to_excel(w, sheet_name='HSC colonies', index=False); H.to_excel(w, sheet_name='HSC colonies', index=False, startrow=len(HS) + 3)
 print(OUT, len(A), len(D), len(C), len(U), len(G))

@@ -88,14 +88,30 @@ with P.run(__file__, params={"new_genes": NEW, "blood_vaf_min": 0.02, "blood_to_
     print(arch.round(3).to_string(index=False))
 
     # 5. tumour contamination
+    # The public MAF lists many deletions twice, at start positions one base apart with the same protein change and the
+    # same read counts (4,758 of 30,075 rows, all DEL); count each event once (2026-12-01 fix: 148 rows -> 116 events).
+    EV = ["patient", "Hugo_Symbol", "HGVSp_Short", "n_alt_count", "n_ref_count"]
     cont = []
     for label, genes in [("new4", NEW)] + [(g, [g]) for g in NEW] + [("DNMT3A", ["DNMT3A"]), ("TET2", ["TET2"])]:
-        x = bs[bs.Hugo_Symbol.isin(genes) & bs.trunc]
+        x = bs[bs.Hugo_Symbol.isin(genes) & bs.trunc].drop_duplicates(EV)
         cont.append({"set": label, "calls": len(x), "tumour_vaf_ge2": int((x.vt >= 0.02).sum()),
                      "share_ge2": float((x.vt >= 0.02).mean()), "tumour_vaf_ge5": int((x.vt >= 0.05).sum()),
                      "share_ge5": float((x.vt >= 0.05).mean()), "median_blood_vaf": float(x.vb.median())})
     cont = pd.DataFrame(cont)
-    run.table("msk_blood_clone_in_tumour", cont, note="MSK-CH: blood-specific truncating clones also detected in the matched tumour sample")
+    run.table("msk_blood_clone_in_tumour", cont, note="MSK-CH: blood-specific truncating events (duplicate deletion records removed) also detected in the matched tumour sample")
+
+    # 6. second truncations: carriers with two or more distinct blood-specific truncating events in the same gene
+    sec = []
+    for g in NEW + ["DNMT3A", "TET2", "ASXL1"]:
+        x = bs[(bs.Hugo_Symbol == g) & bs.trunc].drop_duplicates(EV)
+        n = x.groupby("patient").size()
+        sec.append({"gene": g, "carriers": int(n.size), "two_or_more": int((n >= 2).sum()), "share": float((n >= 2).mean())})
+    xs = bs[bs.Hugo_Symbol.isin(NEW) & bs.trunc].drop_duplicates(EV)
+    n4 = xs.groupby(["patient", "Hugo_Symbol"]).size()
+    sec.append({"gene": "new4", "carriers": int(n4.size), "two_or_more": int((n4 >= 2).sum()), "share": float((n4 >= 2).mean())})
+    sec = pd.DataFrame(sec)
+    run.table("msk_second_truncation", sec, note="MSK-CH: carrier-gene pairs with >= 2 distinct blood-specific truncating events in the same gene")
+    print(sec.round(3).to_string(index=False))
     print(cont.round(3).to_string(index=False))
 
     # 4b. age per decade, new genes vs DNMT3A / TET2 (MSK-CHORD-linked patients)
