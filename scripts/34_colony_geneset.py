@@ -78,3 +78,16 @@ with P.run(__file__, params={'n_null': 10000, 'seed': 20261201, 'match': 'expect
     pg = pg.sort_values(['set', 'ptrunc_cv'])
     print(pg.round(4).to_string(index=False))
     run.table('colony_pergene_truncating', pg, note='Mitchell 2022 colony genomes: per-gene dNdScv for the retained genes; q_new21 = BH over the 21 new genes')
+
+    # sensitivity (CHARTER 6.10 note, 2026-12-01): dNdScv default cap of three mutations per gene per donor
+    g3 = pd.read_csv(W / 'genemuts_cap3.tsv', sep='\t'); s3 = pd.read_csv(W / 'sel_cv_cap3.tsv', sep='\t').set_index('gene_name')
+    g3['obs_t'] = g3.n_non + g3.n_spl; g3['exp_t'] = (g3.exp_non + g3.exp_spl) * g3.exp_syn_cv / g3.exp_syn
+    x3 = g3[g3.gene_name.isin(new)]
+    q3 = pd.Series(multipletests(s3.loc[new, 'ptrunc_cv'], method='fdr_bh')[1], index=new)
+    cap = pd.DataFrame([{'analysis': 'cap 3 per gene per donor', 'obs_new21': int(x3.obs_t.sum()), 'exp_new21': float(x3.exp_t.sum()),
+                         'obs_exp_new21': float(x3.obs_t.sum() / x3.exp_t.sum()),
+                         'p_poisson_new21': float(poisson.sf(int(x3.obs_t.sum()) - 1, float(x3.exp_t.sum()))),
+                         **{f'{g}_obs': int(g3.set_index('gene_name').obs_t[g]) for g in ['ZNF318', 'ARID2', 'SRCAP']},
+                         **{f'{g}_q': float(q3[g]) for g in ['ZNF318', 'ARID2', 'SRCAP']}}])
+    print(cap.round(4).to_string(index=False))
+    run.table('colony_cap3_sensitivity', cap, note='Mitchell 2022 colony genomes: dNdScv default cap of 3 mutations per gene per donor')
